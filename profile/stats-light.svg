@@ -96,6 +96,6 @@
       <path d="m8 1.5 2 4.1 4.5.7-3.3 3.2.8 4.5-4-2.1L4 14l.8-4.5-3.3-3.2 4.5-.7Z"/>
     </g>
     <text class="metric-label" x="30" y="13">Stars Earned</text>
-    <text class="metric-value" x="30" y="40" style="--delay: 325ms">43</text>
+    <text class="metric-value" x="30" y="40" style="--delay: 325ms">44</text>
   </g>
 </svg>
