@@ -16,7 +16,7 @@ Currently learning Japanese, music theory, and a little bit of everything else.
     <img alt="Lifetime contributions, commits and stars earned" src="./profile/stats-light.svg" width="360">
   </picture>
   <br>
-  <a href="./profile/credits.md"><img src="./profile/desk.png" width="100%" alt="GPT tinkers with clockwork, Gemini sketches ideas in a scrapbook, and DeepSeek sips bubble tea. Illustration credits."></a>
+  <a href="./profile/credits.md"><img src="./profile/desk.webp" width="100%" alt="GPT tinkers with clockwork, Gemini sketches ideas in a scrapbook, and DeepSeek sips bubble tea. Illustration credits."></a>
 </p>
 
 <p align="center">
