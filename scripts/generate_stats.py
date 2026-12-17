@@ -23,9 +23,6 @@ GITHUB_GRAPHQL_URL = "https://api.github.com/graphql"
 class Stats:
     total_contributions: int
     commit_contributions: int
-    private_contributions: int
-    pull_requests: int
-    issues: int
     stars_earned: int
 
 
@@ -122,9 +119,9 @@ def fetch_profile(token: str, username: str) -> tuple[list[int], int]:
     return years, stars
 
 
-def fetch_contributions(token: str, username: str, years: list[int]) -> Stats:
+def fetch_contributions(token: str, username: str, years: list[int], stars: int) -> Stats:
     if not years:
-        return Stats(0, 0, 0, 0, 0, 0)
+        return Stats(0, 0, stars)
 
     fields = []
     for year in years:
@@ -138,9 +135,6 @@ def fetch_contributions(token: str, username: str, years: list[int]) -> Stats:
                 totalContributions
               }}
               totalCommitContributions
-              totalPullRequestContributions
-              totalIssueContributions
-              restrictedContributionsCount
             }}
             """
         )
@@ -161,46 +155,16 @@ def fetch_contributions(token: str, username: str, years: list[int]) -> Stats:
     return Stats(
         total_contributions=sum(item["contributionCalendar"]["totalContributions"] for item in collections),
         commit_contributions=sum(item["totalCommitContributions"] for item in collections),
-        private_contributions=sum(item["restrictedContributionsCount"] for item in collections),
-        pull_requests=sum(item["totalPullRequestContributions"] for item in collections),
-        issues=sum(item["totalIssueContributions"] for item in collections),
-        stars_earned=0,
+        stars_earned=stars,
     )
 
 
 def fetch_stats(token: str, username: str) -> Stats:
     years, stars = fetch_profile(token, username)
-    contributions = fetch_contributions(token, username, years)
-    return Stats(
-        total_contributions=contributions.total_contributions,
-        commit_contributions=contributions.commit_contributions,
-        private_contributions=contributions.private_contributions,
-        pull_requests=contributions.pull_requests,
-        issues=contributions.issues,
-        stars_earned=stars,
-    )
+    return fetch_contributions(token, username, years, stars)
 
 
-THEMES = {
-    "light": {
-        "background": "#ffffff",
-        "border": "#e7e9ec",
-        "title": "#181a1f",
-        "label": "#70757f",
-        "value": "#202228",
-        "accent": "#f05138",
-        "divider": "#eceef1",
-    },
-    "dark": {
-        "background": "#0d0f12",
-        "border": "#262a30",
-        "title": "#f3f4f6",
-        "label": "#979ca6",
-        "value": "#f3f4f6",
-        "accent": "#ff7657",
-        "divider": "#24272d",
-    },
-}
+THEMES = {"light": "#656d76", "dark": "#9198a1"}
 
 
 ICONS = {
@@ -211,106 +175,35 @@ ICONS = {
       <path d="M1 8h4M11 8h4"/>
       <circle cx="8" cy="8" r="3"/>
     """,
-    "lock": """
-      <rect x="3" y="7" width="10" height="7" rx="2"/>
-      <path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2"/>
-    """,
-    "pull_request": """
-      <circle cx="4" cy="3" r="2"/>
-      <circle cx="12" cy="13" r="2"/>
-      <path d="M4 5v8M10 3h1a3 3 0 0 1 3 3v2M10 1l2 2-2 2"/>
-    """,
-    "issue": """
-      <circle cx="8" cy="8" r="6"/>
-      <path d="M8 4.5v4M8 11.5h.01"/>
-    """,
     "star": """
       <path d="m8 1.5 2 4.1 4.5.7-3.3 3.2.8 4.5-4-2.1L4 14l.8-4.5-3.3-3.2 4.5-.7Z"/>
     """,
 }
 
 
-def format_number(value: int) -> str:
-    return f"{value:,}"
-
-
 def render_svg(username: str, stats: Stats, theme_name: str) -> str:
-    theme = THEMES[theme_name]
+    color = THEMES[theme_name]
     metrics = [
-        ("Total Contributions", stats.total_contributions, "activity"),
-        ("Commit Contributions", stats.commit_contributions, "commit"),
-        ("Private Contributions", stats.private_contributions, "lock"),
-        ("Pull Requests", stats.pull_requests, "pull_request"),
-        ("Issues", stats.issues, "issue"),
-        ("Stars Earned", stats.stars_earned, "star"),
+        (4, "activity", stats.total_contributions, "Contributions"),
+        (154, "commit", stats.commit_contributions, "Commits"),
+        (278, "star", stats.stars_earned, "Stars"),
     ]
-
     cells = []
-    for index, (label, value, icon) in enumerate(metrics):
-        column = index // 3
-        row = index % 3
-        x = 32 + column * 360
-        y = 76 + row * 56
-        delay = index * 65
+    for x, icon, value, label in metrics:
         cells.append(
-            f"""  <g transform="translate({x} {y})">
-    <g class="icon" transform="translate(0 6)">
-{ICONS[icon].rstrip()}
+            f"""  <g transform="translate({x} 6)">
+    <g fill="none" stroke="{color}" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round">
+      {ICONS[icon].strip()}
     </g>
-    <text class="metric-label" x="30" y="13">{escape(label)}</text>
-    <text class="metric-value" x="30" y="40" style="--delay: {delay}ms">{format_number(value)}</text>
+    <text x="21" y="12">{value:,} {label}</text>
   </g>"""
         )
 
     cells_svg = "\n".join(cells)
-
-    return f"""<svg xmlns="http://www.w3.org/2000/svg" width="720" height="254"
-  viewBox="0 0 720 254" role="img" aria-labelledby="title description">
-  <title id="title">{escape(username)} GitHub activity</title>
-  <desc id="description">
-    Lifetime GitHub contribution statistics with private contributions shown separately.
-  </desc>
-  <style>
-    text {{ font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; }}
-    .heading {{ fill: {theme['title']}; font-size: 17px; font-weight: 600; }}
-    .subtitle {{ fill: {theme['label']}; font-size: 12px; }}
-    .icon {{
-      fill: none;
-      stroke: {theme['accent']};
-      stroke-linecap: round;
-      stroke-linejoin: round;
-      stroke-width: 1.5;
-    }}
-    .metric-value {{
-      fill: {theme['value']};
-      font-size: 21px;
-      font-weight: 600;
-      font-variant-numeric: tabular-nums;
-      opacity: 1;
-      animation: reveal 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
-      animation-delay: var(--delay);
-    }}
-    .metric-label {{ fill: {theme['label']}; font-size: 12px; }}
-    @keyframes reveal {{
-      from {{ opacity: 0; transform: translateY(4px); }}
-      to {{ opacity: 1; transform: translateY(0); }}
-    }}
-    @media (prefers-reduced-motion: reduce) {{
-      .metric-value {{ opacity: 1; animation: none; }}
-    }}
-  </style>
-  <rect x="0.5" y="0.5" width="719" height="253" rx="18"
-    fill="{theme['background']}" stroke="{theme['border']}"/>
-  <rect x="32" y="22" width="28" height="28" rx="9" fill="{theme['accent']}"/>
-  <path d="M38 36h3l1.8-3.5 2.6 7 1.8-3.5H54" fill="none" stroke="white"
-    stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
-  <text class="heading" x="68" y="34">GitHub Activity</text>
-  <text class="subtitle" x="68" y="52">Lifetime contribution summary</text>
-  <line x1="360" y1="76" x2="360" y2="236" stroke="{theme['divider']}"/>
-  <line x1="32" y1="132" x2="328" y2="132" stroke="{theme['divider']}"/>
-  <line x1="32" y1="188" x2="328" y2="188" stroke="{theme['divider']}"/>
-  <line x1="392" y1="132" x2="688" y2="132" stroke="{theme['divider']}"/>
-  <line x1="392" y1="188" x2="688" y2="188" stroke="{theme['divider']}"/>
+    return f"""<svg xmlns="http://www.w3.org/2000/svg" width="360" height="32"
+  viewBox="0 0 360 32" role="img" aria-labelledby="title"
+  fill="{color}" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, Helvetica, Arial, sans-serif" font-size="12">
+  <title id="title">{escape(username)} · Lifetime GitHub contributions, commits and stars earned</title>
 {cells_svg}
 </svg>
 """
